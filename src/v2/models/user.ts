@@ -4,8 +4,9 @@ export interface IUser extends Document {
     userId: number;
     role: 'user' | 'admin';
     username: string;
-    googleId: string;
-    email: string;
+    googleId?: string;
+    keycloakSubject?: string;
+    email?: string;
     name: string;
     phone: string;
     photoUrl: string;
@@ -20,13 +21,12 @@ const userSchema = new Schema<IUser>({
     userId: {
         type: Number,
         unique: true,
-        index: true
     },
     role: {
         type: String,
+        index: true,
         enum: ['user', 'admin'],
         default: 'user',
-        index: true
     },
     username: {
         type: String,
@@ -40,6 +40,12 @@ const userSchema = new Schema<IUser>({
         sparse: true,
         trim: true,
         maxlength: [100, 'googleId cannot exceed 50 characters']
+    },
+    keycloakSubject: {
+        type: String,
+        unique: true,
+        sparse: true,
+        trim: true,
     },
     email: {
         type: String,

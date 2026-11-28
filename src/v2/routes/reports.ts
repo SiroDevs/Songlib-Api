@@ -2,12 +2,11 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { SongService } from '../services/songService';
 import { ResponseUtils } from '../utils/responseUtils';
 import { ValidationUtils } from '../utils/validationUtils';
-import { requireApiKey } from '../middleware/auth';
+import { requireApiKeyAlways } from '../middleware/auth';
 import { readLimiter, writeLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 
-router.use(requireApiKey);
 
 /**
  * POST /api/v2/reports
@@ -49,7 +48,7 @@ router.post('/', writeLimiter, async (req: Request, res: Response, next: NextFun
  * ?resolved=false  — filter to unresolved reports only
  * (omit ?resolved to get all)
  */
-router.get('/', readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/', requireApiKeyAlways, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const resolvedParam = req.query.resolved;
     const resolved =
@@ -66,7 +65,7 @@ router.get('/', readLimiter, async (req: Request, res: Response, next: NextFunct
  * PUT /api/v2/reports/:reportId/resolve
  * Mark a report as resolved. Admin use only.
  */
-router.put('/:reportId/resolve', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:reportId/resolve', requireApiKeyAlways, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const reportId = parseInt(req.params.reportId as string);
     if (!ValidationUtils.isValidId(reportId)) {

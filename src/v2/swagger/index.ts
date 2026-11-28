@@ -2,10 +2,32 @@ import { Router } from 'express';
 import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerOptions } from './swaggerDef';
+import { keycloakAuthPaths, keycloakSecurityScheme } from './authSwagger';
 
 const router = Router();
 
-const swaggerSpec = swaggerJsdoc(swaggerOptions);
+const baseDefinition = swaggerOptions.definition as Record<string, any>;
+const swaggerSpec = swaggerJsdoc({
+  ...swaggerOptions,
+  definition: {
+    ...baseDefinition,
+    info: {
+      ...baseDefinition.info,
+      description: `User sign-in uses Keycloak bearer tokens. User-owned drafts, likes, edits, and profile updates require a valid token. Admin content-management writes continue to require x-api-key.`,
+    },
+    components: {
+      ...baseDefinition.components,
+      securitySchemes: {
+        ...baseDefinition.components.securitySchemes,
+        ...keycloakSecurityScheme,
+      },
+    },
+    paths: {
+      ...baseDefinition.paths,
+      ...keycloakAuthPaths,
+    },
+  },
+});
 
 const SWAGGER_VERSION = '5.9.0';
 const CSS_URL = `https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/${SWAGGER_VERSION}/swagger-ui.min.css`;
