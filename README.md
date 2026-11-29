@@ -73,7 +73,3 @@ Set `KEYCLOAK_ISSUER_URL` to the realm issuer URL and `KEYCLOAK_AUDIENCE` to the
 The Android app calls `POST /api/v2/auth/session` with its Keycloak access token. The API verifies the signature, issuer, expiration, and audience against Keycloak's discovery document and signing keys, then creates or resolves the MongoDB user. Existing accounts are linked by email only when Keycloak marks that email verified. Deploy the two Keycloak environment variables to the API host before enabling sign-in in a release build.
 
 User-owned drafts, edits, likes, and profile selection updates require the bearer token and are scoped to the signed-in MongoDB user. The API key remains for admin content-management operations.
-
-## Keycloak deployment
-
-Keycloak is configured as a separate Vercel container service in the same deployment. See [keycloak/README.md](keycloak/README.md) for the `/keycloak` routing, PostgreSQL, realm, and environment-variable setup. The API remains available under `/api/v2`.
