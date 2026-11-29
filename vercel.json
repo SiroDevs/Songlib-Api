@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "api": {
+      "root": ".",
+      "framework": "express"
+    },
+    "keycloak": {
+      "root": "keycloak/",
+      "runtime": "container",
+      "entrypoint": "Dockerfile"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/keycloak",
+      "destination": { "service": "keycloak" }
+    },
+    {
+      "source": "/keycloak/(.*)",
+      "destination": { "service": "keycloak" }
+    },
+    {
+      "source": "/api/v2",
+      "destination": { "service": "api" }
+    },
+    {
+      "source": "/api/v2/(.*)",
+      "destination": { "service": "api" }
+    }
+  ]
+}
