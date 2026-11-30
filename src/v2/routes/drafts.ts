@@ -1,11 +1,11 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { Draft, Acounter } from '../models';
 import { ResponseUtils } from '../utils/responseUtils';
-import { requireKeycloakUser } from '../middleware/keycloakAuth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter } from '../middleware/rateLimit';
 
 const router = Router();
-router.use(requireKeycloakUser);
+router.use(requireUser);
 
 router.get('/', readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {

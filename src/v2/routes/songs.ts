@@ -3,7 +3,7 @@ import { SongService } from '../services/songService';
 import { ResponseUtils } from '../utils/responseUtils';
 import { ValidationUtils } from '../utils/validationUtils';
 import { requireApiKey } from '../middleware/auth';
-import { requireKeycloakUser } from '../middleware/keycloakAuth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter, bulkLimiter } from '../middleware/rateLimit';
 import { edgeCache } from '../middleware/cache';
 import { SyncService } from '../services/syncService';
@@ -177,7 +177,7 @@ router.delete('/:songId', requireApiKey, writeLimiter, async (req: Request, res:
  * Toggle a like for a user on a song. Idempotent — like again to unlike.
  * Body: { userId: number, songId: number }
  */
-router.post('/likes/toggle', requireKeycloakUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/likes/toggle', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { songId } = req.body;
     const userId = req.songlibUser!.userId;
@@ -194,7 +194,7 @@ router.post('/likes/toggle', requireKeycloakUser, writeLimiter, async (req: Requ
  * GET /api/v2/songs/likes/:userId
  * Returns all songIds liked by a given user.
  */
-router.get('/likes/:userId', requireKeycloakUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/likes/:userId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = parseInt(req.params.userId as string);
     if (!ValidationUtils.isValidId(userId)) {

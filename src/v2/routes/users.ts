@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { User, Acounter } from '../models';
 import { ResponseUtils } from '../utils/responseUtils';
 import { requireApiKey, requireApiKeyAlways } from '../middleware/auth';
-import { requireKeycloakUser } from '../middleware/keycloakAuth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter } from '../middleware/rateLimit';
 
 const router = Router();
@@ -20,7 +20,7 @@ router.get('/', requireApiKeyAlways, readLimiter, async (_req: Request, res: Res
   }
 });
 
-router.get('/:userId', requireKeycloakUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:userId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = parseInt(req.params.userId as string);
     if (!Number.isFinite(userId)) return ResponseUtils.badRequest(res, 'Invalid userId');
@@ -61,7 +61,7 @@ router.post('/', requireApiKey, writeLimiter, async (req: Request, res: Response
   }
 });
 
-router.put('/:userId', requireKeycloakUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:userId', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = parseInt(req.params.userId as string);
     if (!Number.isFinite(userId)) return ResponseUtils.badRequest(res, 'Invalid userId');

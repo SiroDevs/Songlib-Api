@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { Edit, Acounter } from '../models';
 import { ResponseUtils } from '../utils/responseUtils';
 import { requireApiKeyAlways } from '../middleware/auth';
-import { requireKeycloakUser } from '../middleware/keycloakAuth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter } from '../middleware/rateLimit';
 
 const router = Router();
@@ -29,7 +29,7 @@ router.get('/pending', requireApiKeyAlways, readLimiter, async (_req: Request, r
   }
 });
 
-router.get('/user/:userId', requireKeycloakUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/user/:userId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = parseInt(req.params.userId);
     if (!Number.isFinite(userId)) return ResponseUtils.badRequest(res, 'Invalid userId');
@@ -41,7 +41,7 @@ router.get('/user/:userId', requireKeycloakUser, readLimiter, async (req: Reques
   }
 });
 
-router.get('/:editId', requireKeycloakUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:editId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const edit = await Edit.findOne({ editId: parseInt(req.params.editId) }).select('-_id');
     if (!edit) return ResponseUtils.notFound(res, 'Edit not found');
@@ -52,7 +52,7 @@ router.get('/:editId', requireKeycloakUser, readLimiter, async (req: Request, re
   }
 });
 
-router.post('/', requireKeycloakUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return ResponseUtils.badRequest(res, 'title is required');
     const counter = await Acounter.findOneAndUpdate(
@@ -77,7 +77,7 @@ router.post('/', requireKeycloakUser, writeLimiter, async (req: Request, res: Re
   }
 });
 
-router.put('/:editId', requireKeycloakUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:editId', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.body.title) return ResponseUtils.badRequest(res, 'title is required');
     const editId = parseInt(req.params.editId);
