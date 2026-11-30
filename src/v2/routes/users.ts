@@ -1,94 +1,88 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { User, Acounter } from '../models';
 import { ResponseUtils } from '../utils/responseUtils';
-import { requireApiKey } from '../middleware/auth';
+import { requireApiKey, requireApiKeyAlways } from '../middleware/auth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter } from '../middleware/rateLimit';
 
 const router = Router();
 
-router.use(requireApiKey);
+function canAccessUser(req: Request, userId: number): boolean {
+  return req.songlibUser?.role === 'admin' || req.songlibUser?.userId === userId;
+}
 
-/** GET /api/v2/users */
-router.get('/', readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/', requireApiKeyAlways, readLimiter, async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    const users = await User.find({}).select('-_id');
+    const users = await User.find({}).select('-_id -keycloakSubject -googleId');
     ResponseUtils.success(res, users);
   } catch (error) {
     next(error);
   }
 });
 
-/** GET /api/v2/users/:userId */
-router.get('/:userId', readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:userId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const user = await User.findOne({ userId: parseInt(req.params.userId as string) }).select('-_id');
-    if (!user) {
-      return ResponseUtils.notFound(res, 'User not found');
-    }
+    const userId = parseInt(req.params.userId as string);
+    if (!Number.isFinite(userId)) return ResponseUtils.badRequest(res, 'Invalid userId');
+    if (!canAccessUser(req, userId)) return ResponseUtils.unauthorized(res, 'Cannot access another user');
+
+    const user = await User.findOne({ userId }).select('-_id -keycloakSubject -googleId');
+    if (!user) return ResponseUtils.notFound(res, 'User not found');
     ResponseUtils.success(res, user);
   } catch (error) {
     next(error);
   }
 });
 
-/** POST /api/v2/users */
-router.post('/', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', requireApiKey, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    if (!req.body.username) {
-      return ResponseUtils.badRequest(res, 'username is required');
-    }
+    if (!req.body.username) return ResponseUtils.badRequest(res, 'username is required');
 
-    // Atomic counter — fixes v1 race condition
     const counter = await Acounter.findOneAndUpdate(
       { _id: 'users' },
       { $inc: { seq: 1 } },
-      { new: true, upsert: true }
+      { new: true, upsert: true },
     );
-
-    req.body.userId = counter!.seq;
-    const user = await User.create(req.body);
+    const { username, email, name, phone, photoUrl, bio, selectedBooks } = req.body;
+    const user = await User.create({
+      userId: counter!.seq,
+      username,
+      email,
+      name,
+      phone,
+      photoUrl,
+      bio,
+      selectedBooks,
+    });
     ResponseUtils.created(res, user);
   } catch (error: any) {
-    if (error.code === 11000) {
-      return ResponseUtils.conflict(res, 'Duplicate record — username, email or phone already exists');
-    }
+    if (error.code === 11000) return ResponseUtils.conflict(res, 'Duplicate user record');
     next(error);
   }
 });
 
-/** PUT /api/v2/users/:userId  (was POST in v1 — REST fix) */
-router.put('/:userId', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:userId', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    if (!req.body.username) {
-      return ResponseUtils.badRequest(res, 'username is required');
-    }
+    const userId = parseInt(req.params.userId as string);
+    if (!Number.isFinite(userId)) return ResponseUtils.badRequest(res, 'Invalid userId');
+    if (!canAccessUser(req, userId)) return ResponseUtils.unauthorized(res, 'Cannot update another user');
 
     const updated = await User.findOneAndUpdate(
-      { userId: parseInt(req.params.userId as string) },
-      { ...req.body, updated: new Date() },
-      { new: true, runValidators: true }
-    );
-
-    if (!updated) {
-      return ResponseUtils.notFound(res, 'User not found');
-    }
-
+      { userId },
+      { selectedBooks: req.body.selectedBooks, updated: new Date() },
+      { new: true, runValidators: true },
+    ).select('-_id -keycloakSubject -googleId');
+    if (!updated) return ResponseUtils.notFound(res, 'User not found');
     ResponseUtils.success(res, updated);
-  } catch (error: any) {
-    if (error.code === 11000) {
-      return ResponseUtils.conflict(res, 'Duplicate record');
-    }
+  } catch (error) {
     next(error);
   }
 });
 
-/** DELETE /api/v2/users/:userId */
-router.delete('/:userId', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/:userId', requireApiKeyAlways, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const deleted = await User.findOneAndDelete({ userId: parseInt(req.params.userId as string) });
-    if (!deleted) {
-      return ResponseUtils.notFound(res, 'User not found');
-    }
+    if (!deleted) return ResponseUtils.notFound(res, 'User not found');
     ResponseUtils.success(res, { message: 'User deleted successfully' });
   } catch (error) {
     next(error);

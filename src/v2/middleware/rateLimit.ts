@@ -41,3 +41,15 @@ export const bulkLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+/**
+ * Limit for sign-in endpoints (request code, verify code, refresh).
+ * 30 requests per 15 minutes per IP.
+ */
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: rateLimitMessage(30, 15),
+  standardHeaders: true,
+  legacyHeaders: false,
+});

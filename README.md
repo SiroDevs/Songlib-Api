@@ -65,3 +65,11 @@ This will start the server in development mode, and it should be accessible at `
 ---
 
 Congratulations! You've successfully set up and run or built SongLibBe. Explore the codebase, make modifications, and contribute to creating a seamless experience for the users. Happy coding!
+
+## Keycloak authentication
+
+Set `KEYCLOAK_ISSUER_URL` to the realm issuer URL and `KEYCLOAK_AUDIENCE` to the API audience configured on Keycloak access tokens. Create a public OIDC client for each mobile app, enable Authorization Code with PKCE, and add an audience mapper that includes `songlib-api` in the access token. The Android client uses `com.songlib:/oauth2redirect`; configure a separate iOS public client for the iOS redirect URI.
+
+The Android app calls `POST /api/v2/auth/session` with its Keycloak access token. The API verifies the signature, issuer, expiration, and audience against Keycloak's discovery document and signing keys, then creates or resolves the MongoDB user. Existing accounts are linked by email only when Keycloak marks that email verified. Deploy the two Keycloak environment variables to the API host before enabling sign-in in a release build.
+
+User-owned drafts, edits, likes, and profile selection updates require the bearer token and are scoped to the signed-in MongoDB user. The API key remains for admin content-management operations.

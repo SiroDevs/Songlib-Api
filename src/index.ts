@@ -21,6 +21,8 @@ import {
   organisations as organisationsV2,
   reports,
 } from './v2/routes';
+import authV2 from './v2/routes/auth';
+import deleteAccountPage from './v2/routes/deleteAccountPage';
 
 if (process.env.NODE_ENV !== 'production') {
   dotenv.config({ path: './.env' });
@@ -42,7 +44,7 @@ app.use(
   cors({
     origin: allowedOrigins.includes('*') ? '*' : allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-api-key'],
+    allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization'],
   })
 );
 
@@ -60,6 +62,8 @@ app.use(express.json({ limit: '50mb' }));
 // ── v2 routes 
 app.use('/api/v2', swaggerRouter);
 app.use('/api/v2/health', health);
+app.use('/api/v2/auth', deleteAccountPage);
+app.use('/api/v2/auth', authV2);
 app.use('/api/v2/books', booksV2);
 app.use('/api/v2/songs', songsV2);
 app.use('/api/v2/users', usersV2);

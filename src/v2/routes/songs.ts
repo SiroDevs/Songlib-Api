@@ -3,13 +3,13 @@ import { SongService } from '../services/songService';
 import { ResponseUtils } from '../utils/responseUtils';
 import { ValidationUtils } from '../utils/validationUtils';
 import { requireApiKey } from '../middleware/auth';
+import { requireUser } from '../middleware/userAuth';
 import { readLimiter, writeLimiter, bulkLimiter } from '../middleware/rateLimit';
 import { edgeCache } from '../middleware/cache';
 import { SyncService } from '../services/syncService';
 
 const router = Router();
 
-router.use(requireApiKey);
 
 /**
  * GET /api/v2/songs/sync-meta?books=1,3,7
@@ -95,7 +95,7 @@ router.get('/books/:bookIds', edgeCache(300, 3600), readLimiter, async (req: Req
  * POST /api/v2/songs
  * Create one song (object body) or many (array body).
  */
-router.post('/', bulkLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/', requireApiKey, bulkLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (ValidationUtils.isBulkOperation(req.body)) {
       const { createdSongs, errors } = await SongService.createMultipleSongs(req.body);
@@ -124,7 +124,7 @@ router.post('/', bulkLimiter, async (req: Request, res: Response, next: NextFunc
  * v1 bug fixed: v1 had two router.put("/") handlers — the second was
  * unreachable. This single handler covers both bulk and single updates.
  */
-router.put('/', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.put('/', requireApiKey, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (ValidationUtils.isBulkOperation(req.body)) {
       const { updateResults, errors } = await SongService.updateMultipleSongs(req.body);
@@ -152,7 +152,7 @@ router.put('/', writeLimiter, async (req: Request, res: Response, next: NextFunc
 /**
  * DELETE /api/v2/songs/:songId
  */
-router.delete('/:songId', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/:songId', requireApiKey, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const songId = parseInt(req.params.songId as string);
     if (!ValidationUtils.isValidId(songId)) {
@@ -177,14 +177,13 @@ router.delete('/:songId', writeLimiter, async (req: Request, res: Response, next
  * Toggle a like for a user on a song. Idempotent — like again to unlike.
  * Body: { userId: number, songId: number }
  */
-router.post('/likes/toggle', writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.post('/likes/toggle', requireUser, writeLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { userId, songId } = req.body;
-    if (!userId || !songId) {
-      return ResponseUtils.badRequest(res, 'userId and songId are required');
-    }
+    const { songId } = req.body;
+    const userId = req.songlibUser!.userId;
+    if (!songId) return ResponseUtils.badRequest(res, 'songId is required');
 
-    const result = await SongService.toggleLike(Number(userId), Number(songId));
+    const result = await SongService.toggleLike(userId, Number(songId));
     ResponseUtils.success(res, result);
   } catch (error) {
     next(error);
@@ -195,11 +194,14 @@ router.post('/likes/toggle', writeLimiter, async (req: Request, res: Response, n
  * GET /api/v2/songs/likes/:userId
  * Returns all songIds liked by a given user.
  */
-router.get('/likes/:userId', readLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/likes/:userId', requireUser, readLimiter, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = parseInt(req.params.userId as string);
     if (!ValidationUtils.isValidId(userId)) {
       return ResponseUtils.badRequest(res, 'Invalid userId');
+    }
+    if (userId !== req.songlibUser!.userId && req.songlibUser!.role !== 'admin') {
+      return ResponseUtils.unauthorized(res, 'Cannot access another user');
     }
 
     const songIds = await SongService.getLikedSongIds(userId);
