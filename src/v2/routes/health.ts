@@ -10,21 +10,18 @@ const connectionStateLabel: Record<number, string> = {
   3: 'disconnecting',
 };
 
-/**
- * GET /api/v2/health
- * Returns the server and database status.
- * Safe for uptime monitors — never throws, always responds.
- */
+// Reports server and database status for monitors and the root status page
 router.get('/', (_req: Request, res: Response) => {
-  const dbState = mongoose.connection.readyState;
-  const dbStatus = connectionStateLabel[dbState] ?? 'unknown';
-  const isHealthy = dbState === 1;
+  const databaseState = mongoose.connection.readyState;
+  const databaseStatus = connectionStateLabel[databaseState] ?? 'unknown';
+  const isHealthy = databaseState === 1;
 
   res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? 200 : 503,
     api: 'v2',
     server: 'ok',
-    database: dbStatus,
+    database: databaseStatus,
+    docs: '/api/v2',
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()),
   });

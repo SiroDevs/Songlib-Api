@@ -4,12 +4,8 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 import compression from 'compression';
 
-import { Analytics } from "@vercel/analytics/next"
-
-// v2 swagger docs
 import swaggerRouter from './v2/swagger';
 
-// v2 routes
 import {
   health,
   books as booksV2,
@@ -26,14 +22,11 @@ import deleteAccountPage from './v2/routes/deleteAccountPage';
 
 const app = express();
 
-// Required when running behind a reverse proxy (Vercel, Render, etc.).
-// Without this, express-rate-limit throws on every request because it
-// can't safely trust the X-Forwarded-For header, which was surfacing
-// as a 500 on every rate-limited route (i.e. almost all of them).
+// Trust the proxy so rate limiting sees real client IPs
 app.set('trust proxy', 1);
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim())
   : ['*'];
 
 app.use(
@@ -44,32 +37,49 @@ app.use(
   })
 );
 
-const connectDatabase = async (): Promise<void> => {
-  const atlasUri = process.env.ATLAS_URI?.trim();
-  if (!atlasUri) {
-    throw new Error('Missing ATLAS_URI. Set it in .env or your deployment environment.');
-  }
+let connectionPromise: Promise<typeof mongoose> | null = null;
 
-  await mongoose.connect(atlasUri, { authSource: 'admin', serverSelectionTimeoutMS: 5000 });
-  console.log('MongoDB connected ...');
+// Shares one connection attempt and allows a retry after failure
+const connectDatabase = (): Promise<typeof mongoose> => {
+  if (mongoose.connection.readyState === 1) return Promise.resolve(mongoose);
+  if (!connectionPromise) {
+    const atlasUri = process.env.ATLAS_URI?.trim();
+    if (!atlasUri) return Promise.reject(new Error('Missing ATLAS_URI'));
+    connectionPromise = mongoose
+      .connect(atlasUri, { authSource: 'admin', serverSelectionTimeoutMS: 5000 })
+      .then((connectedMongoose) => {
+        console.log('MongoDB connected ...');
+        return connectedMongoose;
+      })
+      .catch((error) => {
+        connectionPromise = null;
+        throw error;
+      });
+  }
+  return connectionPromise;
 };
 
-const databaseReady = connectDatabase();
-databaseReady.catch((error: unknown) => console.error('MongoDB connection error:', error));
+// Start connecting at boot so the status page reflects reality
+connectDatabase().catch((error: unknown) => console.error('MongoDB connection error:', error));
 
-// gzip responses: song lyrics are large, repetitive text and compress ~5-8x.
 app.use(compression());
 
 app.use(express.json({ limit: '50mb' }));
 
-// ── v2 routes 
+// Status page at the default URLs
+app.use(['/', '/api'], health);
+
+// v2 routes
 app.use('/api/v2', swaggerRouter);
 app.use('/api/v2/health', health);
 app.use('/api/v2/auth', deleteAccountPage);
 app.use('/api/v2', (_req, res, next) => {
-  databaseReady
+  connectDatabase()
     .then(() => next())
-    .catch(() => res.status(503).json({ status: 503, error: 'Database unavailable' }));
+    .catch((error: unknown) => {
+      console.error('MongoDB connection error:', error);
+      res.status(503).json({ status: 503, error: 'Database unavailable' });
+    });
 });
 app.use('/api/v2/auth', authV2);
 app.use('/api/v2/books', booksV2);
@@ -90,7 +100,7 @@ export default app;
 
 if (process.env.VERCEL !== '1' && require.main === module) {
   const port = process.env.PORT || 4000;
-  databaseReady
+  connectDatabase()
     .then(() => app.listen(port, () => console.log(`SongLib server running on port ${port}`)))
     .catch(() => {
       process.exitCode = 1;
