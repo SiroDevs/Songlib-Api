@@ -31,14 +31,8 @@ GET requests are public and do not require a key.
       },
     },
     servers: [
-      {
-        url: 'https://songlive.vercel.app/api/v2',
-        description: 'Production',
-      },
-      {
-        url: 'http://localhost:4000/api/v2',
-        description: 'Local development',
-      },
+      { url: '/api/v2', description: 'This server' },
+      { url: 'https://songlive.vercel.app/api/v2', description: 'Production' },
     ],
     components: {
       securitySchemes: {
