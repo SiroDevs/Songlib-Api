@@ -28,11 +28,9 @@ Follow this guide to set up and run SongLib Backend:
 
 The backend requires specific environment variables to run. These variables should be stored in a `.env` file at the root of your project. An example `.env.example` file is provided in this repository.
 
-Here are the required environment variables:
+Set the MongoDB connection string in `ATLAS_URI`. The API reads environment variables from the shell or a root `.env` file; shell and deployment variables take precedence.
 
-- **`DATABASE_URL`**: Connection string for your database contact the developer to get the key for the database URL
-
-Copy the `.env.example` file to `.env` and update the values:
+For local development, copy the example file and set `ATLAS_URI` to your MongoDB connection string:
 
 ```bash
 cp .env.example .env
@@ -60,7 +58,7 @@ Once the dependencies are installed and environment variables are set up, you ca
 npm start
 ```
 
-This will start the server in development mode, and it should be accessible at `http://localhost:4000`.
+`npm start` builds the TypeScript source and starts the server after MongoDB connects. The API is then accessible at `http://localhost:4000`.
 
 ---
 

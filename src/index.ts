@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import compression from 'compression';
-import dotenv from 'dotenv';
 
 import { Analytics } from "@vercel/analytics/next"
 
@@ -24,10 +24,6 @@ import {
 import authV2 from './v2/routes/auth';
 import deleteAccountPage from './v2/routes/deleteAccountPage';
 
-if (process.env.NODE_ENV !== 'production') {
-  dotenv.config({ path: './.env' });
-}
-
 const app = express();
 
 // Required when running behind a reverse proxy (Vercel, Render, etc.).
@@ -48,11 +44,18 @@ app.use(
   })
 );
 
-// ── DB ────────────────────────────────────────────────────────────────────────
-mongoose
-  .connect(process.env.ATLAS_URI as string, { authSource: 'admin' })
-  .then(() => console.log('MongoDB connected ...'))
-  .catch((err) => console.error('MongoDB connection error:', err));
+const connectDatabase = async (): Promise<void> => {
+  const atlasUri = process.env.ATLAS_URI?.trim();
+  if (!atlasUri) {
+    throw new Error('Missing ATLAS_URI. Set it in .env or your deployment environment.');
+  }
+
+  await mongoose.connect(atlasUri, { authSource: 'admin', serverSelectionTimeoutMS: 5000 });
+  console.log('MongoDB connected ...');
+};
+
+const databaseReady = connectDatabase();
+databaseReady.catch((error: unknown) => console.error('MongoDB connection error:', error));
 
 // gzip responses: song lyrics are large, repetitive text and compress ~5-8x.
 app.use(compression());
@@ -63,6 +66,11 @@ app.use(express.json({ limit: '50mb' }));
 app.use('/api/v2', swaggerRouter);
 app.use('/api/v2/health', health);
 app.use('/api/v2/auth', deleteAccountPage);
+app.use('/api/v2', (_req, res, next) => {
+  databaseReady
+    .then(() => next())
+    .catch(() => res.status(503).json({ status: 503, error: 'Database unavailable' }));
+});
 app.use('/api/v2/auth', authV2);
 app.use('/api/v2/books', booksV2);
 app.use('/api/v2/songs', songsV2);
@@ -81,6 +89,10 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 export default app;
 
 if (process.env.VERCEL !== '1' && require.main === module) {
-  const PORT = process.env.PORT || 4000;
-  app.listen(PORT, () => console.log(`SongLib server running on port ${PORT}`));
+  const port = process.env.PORT || 4000;
+  databaseReady
+    .then(() => app.listen(port, () => console.log(`SongLib server running on port ${port}`)))
+    .catch(() => {
+      process.exitCode = 1;
+    });
 }
