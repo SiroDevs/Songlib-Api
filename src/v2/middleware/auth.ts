@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 
 function authorizeApiKey(req: Request, res: Response, next: NextFunction) {
-  const apiKey = process.env.API_KEY;
+  const apiKey = process.env.SONGLIB_API_KEY;
   if (!apiKey) {
     return res.status(500).json({
       status: 500,
-      error: 'Server misconfigured: API_KEY environment variable is not set',
+      error: 'Server misconfigured: SONGLIB_API_KEY environment variable is not set',
     });
   }
 
