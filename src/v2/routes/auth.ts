@@ -5,18 +5,17 @@ import { issueCode, verifyCode } from '../services/codeService';
 import { issueTokenPair, rotateRefreshToken, revokeRefreshFamily } from '../services/tokenService';
 import { deleteUserAccount, findOrCreateUserByEmail, toPublicUser } from '../services/userService';
 import { AuthError } from '../utils/authError';
+import { ValidationUtils } from '../utils/validationUtils';
 
 const router = Router();
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_EMAIL_LENGTH = 254;
 const CODE_PATTERN = /^\d{6}$/;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 // Validates and normalises an email from a request body
 function parseEmail(value: unknown): string {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+  if (!ValidationUtils.isValidEmail(email)) {
     throw new AuthError('invalid_email', 400, 'A valid email address is required');
   }
   return email;

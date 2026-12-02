@@ -1,4 +1,26 @@
+const EMAIL_LOCAL_ATOM_PATTERN = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+$/i;
+const EMAIL_DOMAIN_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+const EMAIL_TOP_LEVEL_DOMAIN_PATTERN = /^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/i;
+
 export class ValidationUtils {
+  static isValidEmail(email: string): boolean {
+    if (!email || email.length > 254) return false;
+
+    const atIndex = email.indexOf('@');
+    if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) return false;
+
+    const localPart = email.slice(0, atIndex);
+    const domainLabels = email.slice(atIndex + 1).split('.');
+    const topLevelDomain = domainLabels[domainLabels.length - 1] ?? '';
+    const localAtoms = localPart.split('.');
+
+    return localPart.length <= 64 &&
+      localAtoms.every((atom) => EMAIL_LOCAL_ATOM_PATTERN.test(atom)) &&
+      domainLabels.length >= 2 &&
+      domainLabels.every((label) => label.length <= 63 && EMAIL_DOMAIN_LABEL_PATTERN.test(label)) &&
+      EMAIL_TOP_LEVEL_DOMAIN_PATTERN.test(topLevelDomain);
+  }
+
   static parseIds(ids: string): number[] {
     return ids
       .split(',')
